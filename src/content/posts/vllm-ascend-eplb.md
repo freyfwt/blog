@@ -4,6 +4,8 @@ summary: "围绕 vLLM Ascend（Model Runner V2）的 EPLB 异步负载均衡，�
 date: 2026-12-15
 author: "田馥玮"
 tags: ["EPLB", "MoE", "负载均衡", "性能分析"]
+cover: "images/vllm-ascend-eplb.png"
+coverAlt: "关闭与开启 vLLM Ascend EPLB 的多卡负载均衡对比示意图"
 featured: false
 draft: true
 ---
@@ -13,8 +15,6 @@ draft: true
 但真实请求的 Token 路由天生不均匀——热门专家所在的卡算力打满，冷门专家所在的卡却大部分时间在空等。由于每层 MoE 推理都需要跨卡同步，**最慢的那张卡会拖慢整个集群**，直接拉高首字延迟（TTFT）和生成延迟（TPOT）。
 
 **EPLB（专家并行负载均衡）** 的思路很直观：**给热门专家多配几个副本，把流量分摊到清闲的卡上**。
-
-![MoE 专家并行负载木桶效应 vs vLLM Ascend EPLB 均衡效果](./images/vllm-ascend-eplb/fig1_hotspot_vs_eplb.png)
 
 真要在线上跑出正收益，其实要解决三个工程问题：怎么规划布局才不会“反复横跳”、在线搬运权重怎么不卡推理、加了路由查表和负载统计怎么不拖慢静态图执行。本文基于 **vLLM Ascend（Model Runner V2 架构，兼容 vLLM v0.34.0 及主线，支持 Atlas A2 / A3 / Ascend 950 系列）**，结合图解介绍这套 EPLB 方案的核心设计与实测效果。
 
