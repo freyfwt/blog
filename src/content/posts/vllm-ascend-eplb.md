@@ -2,10 +2,8 @@
 title: "别让一张卡拖慢整个 MoE 集群：vLLM Ascend EPLB 异步负载均衡解析"
 summary: "围绕 vLLM Ascend（Model Runner V2）的 EPLB 异步负载均衡，拆解 STAIR 调度、HIXL 原生 FRACTAL_NZ 单边直传、ACL Graph 算子融合与动静部署闭环，并附上 Atlas A3 单算子与 8× Ascend 950DT 端到端实测。"
 date: 2026-12-15
-author: "freyfwt"
+author: "田馥玮"
 tags: ["EPLB", "MoE", "负载均衡", "性能分析"]
-cover: "images/vllm-ascend-eplb.png"
-coverAlt: "MoE 专家并行负载木桶效应与开启 vLLM Ascend EPLB 后的多卡负载均衡对比示意图"
 featured: false
 draft: true
 ---
