@@ -43,8 +43,8 @@ vLLM Ascend 直接复用上游 vLLM 的控制面（负载窗口与重排事务�
 
 ![传统 CPU 中转重排 vs vLLM Ascend HIXL 原生 FRACTAL_NZ 直传](./images/vllm-ascend-eplb/fig3_hixl_nz_vs_trad.png)
 
-* **HIXL 单边 `READ` 直传**：接收卡直接从远端 NPU 显存单边拉取权重，**不经 CPU 中转，也不需要发送卡的前景推理流停下来配合**；启动时将专家权重按 2 MiB 对齐合并注册，并锁定底层 Storage 防止内存变动导致注册失效。
-* **原生 `FRACTAL_NZ` 搬运，落地直接计算**：各量化方法通过 `get_eplb_weight_views()` 暴露实际参与计算的权重与 Scale 视图；分配接收缓冲时改用 `torch_npu.empty_with_format` 保留源专家的 NZ 格式与 Stride（避免普通 `empty_like` 在 ACLNN 下静默退化成 ND）。这样 **HIXL 搬运的就是排布好的 NZ 字节块，提交后无需任何格式转换即可送入 Fused MoE / MegaMoE 算子**。
+* **HIXL 单边 `READ` 先落入接收缓冲（Buffer）**：接收卡直接从远端 NPU 显存单边拉取权重写入本地接收缓冲，**不经 CPU 中转、不触碰正在推理的线上权重，也无需发送卡前景推理流停下来配合**；启动时将专家权重与接收缓冲按 2 MiB 对齐合并注册，并锁定底层 Storage 防止内存变动导致注册失效。
+* **原生 `FRACTAL_NZ` 保形搬运，片内拷贝至工作区即算**：各量化方法通过 `get_eplb_weight_views()` 暴露实际参与计算的权重与 Scale 视图；分配接收缓冲时改用 `torch_npu.empty_with_format` 保留源专家的 NZ 格式与 Stride（避免普通 `empty_like` 在 ACLNN 下静默退化成 ND）。待该层全部搬运完成后，主线程在 step 间隙将缓冲区的原生 NZ 数据片内拷贝到线上权重工作区（workspace）并刷新路由表，**全程无需格式转换即可送入 Fused MoE / MegaMoE 算子**。
 * **全组共识 + `NzCastSpec` 降级兜底**：启动时自动探测官方 `hixl` 包或内置 `ctypes` 绑定；只要集群中任意 Rank 不可用，整组会自动切到 `torch_gloo` 并收紧未手动配置的 STAIR 迁移限额，防止 CPU 中转引发拥塞。同时借助随视图透传的统一 **`NzCastSpec`** 配方，即便走 Gloo 回退路径，也能在设备侧还原带参 C0 变体（如 Ascend 950 上的 W4A8 MXFP4）。
 
 ### 3. ACL Graph 图安全与 Gating 算子融合
